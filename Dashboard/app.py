@@ -66,7 +66,7 @@ def clicked_team(df, chart_key):
 
 # ---- Load ----
 try:
-    df, checks = get_data(SEASON)
+    df, checks, models = get_data(SEASON)
 except Exception as e:
     st.error(f"Could not load {SEASON} data from the MLB Stats API: {e}")
     st.stop()
@@ -112,9 +112,41 @@ if selected:
 
     batting, pitching = st.tabs(["Batting", "Pitching"])
     with batting:
-        st.info("Coming soon: BA, OBP, ISO, and expected runs scored vs. actual.")
+        if models["batting"] is None:
+            st.warning("Batting data is incomplete. See 'Data checks' at the bottom of the page.")
+        else:
+            cols = st.columns(5)
+            for col, stat in zip(cols[:3], ["BA", "OBP", "ISO"]):
+                col.metric(stat, f"{row[stat]:.3f}",
+                           f"{row[stat] - df[stat].mean():+.3f} vs. league")
+            cols[3].metric("Expected runs", f"{row['exp_R']:.0f}")
+            cols[4].metric("Actual runs", int(row["RS"]),
+                           f"{row['RS'] - row['exp_R']:+.0f} vs. expected")
+            st.caption(
+                "BA, OBP, and ISO are compared with the league average. Expected runs come from a "
+                "linear model of runs scored on BA, OBP, and ISO across all 30 teams "
+                f"(R² = {models['batting']['r2']:.2f}; typical error about "
+                f"{models['batting']['loo_mae']:.0f} runs for a team the model hasn't seen).")
     with pitching:
-        st.info("Coming soon: ERA, WHIP, FIP, and expected runs allowed vs. actual.")
+        if models["pitching"] is None:
+            st.warning("Pitching data is incomplete. See 'Data checks' at the bottom of the page.")
+        else:
+            cols = st.columns(5)
+            for col, stat in zip(cols[:3], ["ERA", "WHIP", "FIP"]):
+                col.metric(stat, f"{row[stat]:.2f}",
+                           f"{row[stat] - df[stat].mean():+.2f} vs. league",
+                           delta_color="inverse")  # lower is better, so below league shows green
+            cols[3].metric("Expected runs allowed", f"{row['exp_RA']:.0f}")
+            cols[4].metric("Actual runs allowed", int(row["RA"]),
+                           f"{row['RA'] - row['exp_RA']:+.0f} vs. expected",
+                           delta_color="inverse")
+            st.caption(
+                "ERA, WHIP, and FIP are compared with the league average (lower is better). "
+                "Expected runs allowed come from a linear model of runs allowed on FIP across all "
+                f"30 teams (R² = {models['pitching']['r2']:.2f}; typical error about "
+                f"{models['pitching']['loo_mae']:.0f} runs for a team the model hasn't seen). "
+                "FIP uses only strikeouts, walks, hit batters, and home runs, so a gap between "
+                "actual and expected runs allowed points to defense, sequencing, and luck.")
 else:
     st.info("Click a team on the chart, or pick one from the dropdown, to see its breakdown.")
 
@@ -128,5 +160,6 @@ with st.expander("Data checks"):
     for name, ok, detail in checks:
         st.write(f"{'✅' if ok else '❌'} {name}" + (f" — {detail}" if detail else ""))
 
-
-# Testing branch is working
+# ---- Credits ----
+st.divider()
+st.caption("Created by Brett Olsen, 2026. Data from the MLB Stats API (statsapi.mlb.com).")
