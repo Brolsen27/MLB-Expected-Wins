@@ -36,18 +36,32 @@ def build_chart(df, selected):
         x=df["exp_W"], y=df["W"], mode="markers+text",
         text=[short_name(t) for t in df["team"]],
         textposition="top center", textfont=dict(size=9),
-        marker=dict(size=np.where(is_sel, 16, 9).tolist(),
+        marker=dict(size=np.where(is_sel, 17, 11).tolist(),
                     color=np.where(is_sel, "crimson", "steelblue").tolist()),
+        selected=dict(marker=dict(opacity=1)),
+        unselected=dict(marker=dict(opacity=1)),  # don't fade other teams on click
         customdata=df[["team", "RS", "RA", "diff"]].to_numpy(),
         hovertemplate=("<b>%{customdata[0]}</b><br>Actual wins: %{y}<br>"
                        "Expected wins: %{x}<br>Difference: %{customdata[3]:+.1f}<br>"
-                       "RS: %{customdata[1]} | RA: %{customdata[2]}<extra></extra>"),
+                       "RS: %{customdata[1]} | RA: %{customdata[2]}<br>"
+                       "<i>Click to select</i><extra></extra>"),
         showlegend=False))
     fig.update_layout(
-        height=650, margin=dict(t=30, b=10),
+        height=560, margin=dict(t=30, b=10),
         xaxis=dict(title="Expected wins (Pythagorean)", range=[lo, hi]),
         yaxis=dict(title="Actual wins", range=[lo, hi], scaleanchor="x"))
     return fig
+
+
+def clicked_team(df, chart_key):
+    """Team name from a click on the chart's team dots, or None."""
+    state = st.session_state.get(chart_key)
+    if not state:
+        return None
+    for p in state["selection"]["points"]:
+        if p.get("curve_number") == 1:  # trace 0 is the dashed reference line
+            return df.iloc[p["point_index"]]["team"]
+    return None
 
 
 # ---- Load ----
@@ -66,12 +80,24 @@ failed = [c for c in checks if not c[1]]
 if failed:
     st.warning(f"{len(failed)} data check(s) failed. See 'Data checks' at the bottom of the page.")
 
-choice = st.selectbox("Select a team", ["All teams"] + sorted(df["team"]))
+# A click on the chart sets the team dropdown. Each consumed click swaps in a fresh
+# chart key, which clears the chart's own selection state, so the dots behave like
+# buttons (clicking the same team twice still works).
+st.session_state.setdefault("chart_n", 0)
+chart_key = f"wins_chart_{st.session_state['chart_n']}"
+clicked = clicked_team(df, chart_key)
+if clicked:
+    st.session_state["team_choice"] = clicked
+    st.session_state["chart_n"] += 1
+    chart_key = f"wins_chart_{st.session_state['chart_n']}"
+
+choice = st.selectbox("Select a team", ["All teams"] + sorted(df["team"]), key="team_choice")
 selected = None if choice == "All teams" else choice
 
-st.plotly_chart(build_chart(df, selected))
-st.caption("Teams above the dashed line won more games than their run differential suggests; "
-           "teams below it won fewer.")
+st.plotly_chart(build_chart(df, selected), key=chart_key,
+                on_select="rerun", selection_mode="points")
+st.caption("Click a team's dot to see its breakdown below. Teams above the dashed line won more "
+           "games than their run differential suggests; teams below it won fewer.")
 
 # ---- Team drill-down ----
 if selected:
@@ -90,7 +116,7 @@ if selected:
     with pitching:
         st.info("Coming soon: ERA, WHIP, FIP, and expected runs allowed vs. actual.")
 else:
-    st.info("Select a team above to see its breakdown.")
+    st.info("Click a team on the chart, or pick one from the dropdown, to see its breakdown.")
 
 # ---- Details ----
 with st.expander("Full table"):
