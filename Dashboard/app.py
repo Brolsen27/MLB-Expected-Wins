@@ -127,3 +127,6 @@ with st.expander("Full table"):
 with st.expander("Data checks"):
     for name, ok, detail in checks:
         st.write(f"{'✅' if ok else '❌'} {name}" + (f" — {detail}" if detail else ""))
+
+
+# Testing branch is working
