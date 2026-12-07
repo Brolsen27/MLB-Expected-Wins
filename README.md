@@ -12,14 +12,35 @@ Build a navigable dashboard where anyone can pick a team and a season and see:
 
 The dashboard is the end goal. The scripts in this repo are the groundwork: getting the data, checking it, and testing which stats explain wins.
 
-## Current state
+## Project structure
+
+```
+.
+├── README.md
+├── pythag_2026.py                  # exploratory
+├── offense_expected_runs_2026.py   # exploratory
+├── run_prevention_2026.py          # exploratory
+└── dashboard/
+    ├── app.py                      # Streamlit app: home chart, team selector, tabs
+    ├── data.py                     # data loading and validation
+    └── requirements.txt
+```
+
+### Dashboard (`dashboard/`)
+
+A Streamlit app. The home screen is the actual vs. expected wins chart for all 30 teams. Selecting a team shows its record, expected wins, runs scored, runs allowed, and run differential. The Batting and Pitching tabs are placeholders until the models from the exploratory scripts are added. The app also shows the results of its data checks.
+
+### Exploratory scripts (project root)
+
+These are for research. Ideas get tested here first, then moved into the dashboard once they hold up. Each script pulls 2026 data, validates it, and stops if any check fails.
 
 | File | What it does |
 |---|---|
 | `pythag_2026.py` | Compares each 2026 team's actual wins to Pythagorean expected wins (from runs scored and allowed) |
 | `offense_expected_runs_2026.py` | Models each team's expected runs from BA, OBP, and ISO, then compares to actual runs scored |
+| `run_prevention_2026.py` | Models runs allowed from ERA + WHIP and from FIP, then compares to actual runs allowed. The ERA + WHIP fit is close to circular by construction, so FIP is the informative model |
 
-Both scripts validate their data before analyzing it and stop if any check fails.
+**Workflow:** test an idea in an exploratory script, then move the logic into `dashboard/data.py` and surface it in the matching tab.
 
 ## Stats used
 
@@ -67,26 +88,40 @@ Both scripts validate their data before analyzing it and stop if any check fails
 - [x] Pythagorean expected wins for 2026
 - [x] Offense model (BA, OBP, ISO to expected runs)
 - [x] Data validation and cross-source checks
-- [ ] Run prevention model (pitching and defense stats)
+- [x] Run prevention exploration: ERA, WHIP, and FIP vs. runs allowed
+- [ ] Add defense to the run prevention model
 - [ ] Multi-season data, joined on team ID
 - [ ] Luck factors: one-run game record, bullpen performance
 - [ ] Park factors
-- [ ] Dashboard prototype (framework to be decided)
+- [x] Dashboard prototype: expected wins home chart and team selector (Streamlit)
+- [ ] Dashboard Batting tab (BA, OBP, ISO, expected runs)
+- [ ] Dashboard Pitching tab (ERA, WHIP, FIP, expected runs allowed)
 - [ ] Publish the dashboard
 
 ## Known limitations
 
 - The offense model is fit and evaluated on the same 30 teams. A leave-one-out error is reported to partly address this.
 - BA and OBP are highly correlated, so their separate coefficients can be unstable.
-- Offense is only half of the picture so far. Pitching, defense, and baserunning are not yet modeled.
+- Offense and run prevention are modeled in separate exploratory scripts. They are not yet combined, and neither is in the dashboard yet. Defense and baserunning are not modeled.
 - Only the 2026 season is covered.
 
-## Running the scripts
+## Running
+
+**Exploratory scripts** (from the project root):
 
 ```
 pip install requests pandas numpy matplotlib
 python pythag_2026.py
 python offense_expected_runs_2026.py
+python run_prevention_2026.py
 ```
 
 Each script prints a validation report, then its results, and saves a chart as a PNG.
+
+**Dashboard:**
+
+```
+cd dashboard
+pip install -r requirements.txt
+streamlit run app.py
+```
